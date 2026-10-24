@@ -1,4 +1,6 @@
 import uuid
+import shutil
+from pathlib import Path
 from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
@@ -9,6 +11,7 @@ from app.config import settings
 from app.database import get_db
 from app.models.schemas import CaseModel, EvidenceModel, AnalysisResultModel, TimelineEventModel
 from app.services.fusion import fusion_service
+from app.services.storage import storage_service
 
 router = APIRouter()
 
@@ -81,6 +84,24 @@ def seed_demo_forensic_case(db: Session = Depends(get_db)):
     db.add(demo_case)
     db.flush()
 
+    # Ensure case uploads directory exists and populate demo assets
+    case_folder = Path(settings.UPLOADS_DIR) / case_id
+    case_folder.mkdir(parents=True, exist_ok=True)
+    demo_src_dir = Path(settings.STORAGE_DIR).parent.parent / "demo_evidence"
+
+    def resolve_demo_file(fname: str, default_size: int, default_hash: str):
+        target = case_folder / fname
+        source = demo_src_dir / fname
+        if source.exists() and not target.exists():
+            shutil.copy2(source, target)
+        if target.exists():
+            return str(target), target.stat().st_size, storage_service.calculate_sha256(target)
+        return str(target), default_size, default_hash
+
+    vid_path, vid_size, vid_hash = resolve_demo_file("cctv_cam04_perimeter.mp4", 14520800, "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
+    img_path, img_size, img_hash = resolve_demo_file("vault_corridor_still.jpg", 3841200, "8f434346648f6b96df89dda901c5176b10a6d83961dd3c1ac88b59b2dc327aa4")
+    aud_path, aud_size, aud_hash = resolve_demo_file("witness_bystander_statement.wav", 5210400, "a591a6d40bf420404a011733cfb7b190d62c65bf0bcda32b57b277d9ad9f146e")
+
     # Evidence 1: Surveillance Video
     ev_video = EvidenceModel(
         id=f"EVD-VID-{uuid.uuid4().hex[:6].upper()}",
@@ -88,9 +109,9 @@ def seed_demo_forensic_case(db: Session = Depends(get_db)):
         filename="cctv_cam04_perimeter.mp4",
         original_name="cctv_cam04_perimeter.mp4",
         media_type="video",
-        file_path="mock/cctv_cam04_perimeter.mp4",
-        file_size_bytes=14520800,
-        sha256_hash="e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        file_path=vid_path,
+        file_size_bytes=vid_size,
+        sha256_hash=vid_hash,
         mime_type="video/mp4",
         metadata_info={"fps": 30, "duration": 18.0, "resolution": "1920x1080"},
         analysis_status="COMPLETED"
@@ -104,9 +125,9 @@ def seed_demo_forensic_case(db: Session = Depends(get_db)):
         filename="vault_corridor_still.jpg",
         original_name="vault_corridor_still.jpg",
         media_type="image",
-        file_path="mock/vault_corridor_still.jpg",
-        file_size_bytes=3841200,
-        sha256_hash="8f434346648f6b96df89dda901c5176b10a6d83961dd3c1ac88b59b2dc327aa4",
+        file_path=img_path,
+        file_size_bytes=img_size,
+        sha256_hash=img_hash,
         mime_type="image/jpeg",
         metadata_info={"width": 3840, "height": 2160, "iso": 800},
         analysis_status="COMPLETED"
@@ -120,9 +141,9 @@ def seed_demo_forensic_case(db: Session = Depends(get_db)):
         filename="witness_bystander_statement.wav",
         original_name="witness_bystander_statement.wav",
         media_type="audio",
-        file_path="mock/witness_bystander_statement.wav",
-        file_size_bytes=5210400,
-        sha256_hash="a591a6d40bf420404a011733cfb7b190d62c65bf0bcda32b57b277d9ad9f146e",
+        file_path=aud_path,
+        file_size_bytes=aud_size,
+        sha256_hash=aud_hash,
         mime_type="audio/wav",
         metadata_info={"channels": 1, "sample_rate": 44100, "duration": 14.2},
         analysis_status="COMPLETED"

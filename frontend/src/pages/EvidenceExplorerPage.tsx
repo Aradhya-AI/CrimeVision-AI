@@ -88,76 +88,109 @@ export const EvidenceExplorerPage: React.FC<EvidenceExplorerProps> = ({
     return true;
   });
 
-  // Render bounding boxes on HTML5 canvas overlay
+  // Render bounding boxes on HTML5 canvas overlay with optional background image
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    let isCancelled = false;
 
-    // Draw background schematic grid
-    ctx.strokeStyle = '#152033';
-    ctx.lineWidth = 1;
-    const step = 40;
-    for (let x = 0; x < canvas.width; x += step) {
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, canvas.height);
-      ctx.stroke();
+    const renderOverlay = (bgImg?: HTMLImageElement) => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
+        ctx.drawImage(bgImg, 0, 0, canvas.width, canvas.height);
+        // Subtle dark vignette to make neon cyan bounding boxes stand out
+        ctx.fillStyle = 'rgba(6, 9, 14, 0.2)';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      } else {
+        // Draw background schematic grid
+        ctx.fillStyle = '#0a0e17';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.strokeStyle = '#152033';
+        ctx.lineWidth = 1;
+        const step = 40;
+        for (let x = 0; x < canvas.width; x += step) {
+          ctx.beginPath();
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, canvas.height);
+          ctx.stroke();
+        }
+        for (let y = 0; y < canvas.height; y += step) {
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(canvas.width, y);
+          ctx.stroke();
+        }
+      }
+
+      // Scale bounding boxes to canvas dimensions (800x450 standard canvas)
+      const originalW = 1280;
+      const originalH = 720;
+      const scaleX = canvas.width / originalW;
+      const scaleY = canvas.height / originalH;
+
+      filteredDetections.forEach((det, idx) => {
+        if (!det.bbox || det.bbox.length < 4) return;
+        const [x1, y1, x2, y2] = det.bbox;
+
+        const sx = x1 * scaleX;
+        const sy = y1 * scaleY;
+        const sw = (x2 - x1) * scaleX;
+        const sh = (y2 - y1) * scaleY;
+
+        const isHovered = hoveredDetIdx === idx;
+
+        // Box styling
+        ctx.lineWidth = isHovered ? 2.5 : 1.5;
+        ctx.strokeStyle = isHovered
+          ? '#ff3366'
+          : det.is_weapon_candidate
+          ? '#ffb703'
+          : '#00e5ff';
+
+        ctx.fillStyle = isHovered
+          ? 'rgba(255, 51, 102, 0.25)'
+          : 'rgba(0, 229, 255, 0.12)';
+
+        ctx.fillRect(sx, sy, sw, sh);
+        ctx.strokeRect(sx, sy, sw, sh);
+
+        // Label badge tag on box
+        const tagText = `${det.label.toUpperCase()} [${Math.round(det.confidence * 100)}%]`;
+        ctx.font = 'bold 10px monospace';
+        const textWidth = ctx.measureText(tagText).width;
+
+        ctx.fillStyle = isHovered ? '#ff3366' : '#00e5ff';
+        ctx.fillRect(sx, sy - 16 > 0 ? sy - 16 : sy, textWidth + 8, 16);
+
+        ctx.fillStyle = '#06090e';
+        ctx.fillText(tagText, sx + 4, sy - 16 > 0 ? sy - 4 : sy + 12);
+      });
+    };
+
+    if (currentEvidence && (currentEvidence.media_type === 'image' || currentEvidence.media_type === 'video')) {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.src = api.getEvidenceDownloadUrl(currentEvidence.id);
+      img.onload = () => {
+        if (!isCancelled) renderOverlay(img);
+      };
+      img.onerror = () => {
+        if (!isCancelled) renderOverlay();
+      };
+      // Initial render with grid while image loads
+      renderOverlay();
+    } else {
+      renderOverlay();
     }
-    for (let y = 0; y < canvas.height; y += step) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(canvas.width, y);
-      ctx.stroke();
-    }
 
-    // Scale bounding boxes to canvas dimensions (800x480 standard canvas)
-    const originalW = 1280;
-    const originalH = 720;
-    const scaleX = canvas.width / originalW;
-    const scaleY = canvas.height / originalH;
-
-    filteredDetections.forEach((det, idx) => {
-      if (!det.bbox || det.bbox.length < 4) return;
-      const [x1, y1, x2, y2] = det.bbox;
-
-      const sx = x1 * scaleX;
-      const sy = y1 * scaleY;
-      const sw = (x2 - x1) * scaleX;
-      const sh = (y2 - y1) * scaleY;
-
-      const isHovered = hoveredDetIdx === idx;
-
-      // Box styling
-      ctx.lineWidth = isHovered ? 2.5 : 1.5;
-      ctx.strokeStyle = isHovered
-        ? '#ff3366'
-        : det.is_weapon_candidate
-        ? '#ffb703'
-        : '#00e5ff';
-
-      ctx.fillStyle = isHovered
-        ? 'rgba(255, 51, 102, 0.2)'
-        : 'rgba(0, 229, 255, 0.08)';
-
-      ctx.fillRect(sx, sy, sw, sh);
-      ctx.strokeRect(sx, sy, sw, sh);
-
-      // Label badge tag on box
-      const tagText = `${det.label.toUpperCase()} [${Math.round(det.confidence * 100)}%]`;
-      ctx.font = 'bold 10px monospace';
-      const textWidth = ctx.measureText(tagText).width;
-
-      ctx.fillStyle = isHovered ? '#ff3366' : '#00e5ff';
-      ctx.fillRect(sx, sy - 16 > 0 ? sy - 16 : sy, textWidth + 8, 16);
-
-      ctx.fillStyle = '#06090e';
-      ctx.fillText(tagText, sx + 4, sy - 16 > 0 ? sy - 4 : sy + 12);
-    });
-  }, [filteredDetections, hoveredDetIdx]);
+    return () => {
+      isCancelled = true;
+    };
+  }, [filteredDetections, hoveredDetIdx, currentEvidence]);
 
   return (
     <div className="space-y-6">

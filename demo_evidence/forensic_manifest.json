@@ -1,0 +1,37 @@
+{
+  "case_id": "CASE-DEMO-706301",
+  "title": "Investigation 2026-F09: Downtown Jewelry Vault Intrusion",
+  "timestamp_utc": "2026-10-23T23:45:00Z",
+  "evidence_files": [
+    {
+      "filename": "vault_corridor_still.jpg",
+      "type": "image",
+      "sha256": "449992365d7664cead14c96eb250afbaa24a2a09c79f1642464fb9459818ad3f",
+      "bytes": 832409
+    },
+    {
+      "filename": "cctv_cam04_perimeter.mp4",
+      "type": "video",
+      "sha256": "638f40ed8d59d67ac7e37e7f9e56ebda2ce6d4bd7a92e1cc5afa98c17bbe9ae8",
+      "bytes": 615273
+    },
+    {
+      "filename": "witness_bystander_statement.wav",
+      "type": "audio",
+      "sha256": "2399da582e80991bfcc35a9c95471a1054738b2c3d77d73b6ae68c53e2fbebbc",
+      "bytes": 448044
+    },
+    {
+      "filename": "cctv_alleyway_egress.jpg",
+      "type": "image",
+      "sha256": "1ca64cc8c3537cffedb5409997b64461f55403e15f6ec856366c0b1ecac3f6fd",
+      "bytes": 1009223
+    },
+    {
+      "filename": "investigative_case_dossier.txt",
+      "type": "document",
+      "sha256": "0badd7c2be82e5ac6b49ceb7279823d2e379abcc13afc873c64e39571ef328f1",
+      "bytes": 3915
+    }
+  ]
+}
